@@ -1,0 +1,82 @@
+<aside class="sidebar">
+  <!-- Brand / Logo -->
+  <div class="brand">
+    <div class="logo">💊</div>
+    <div class="brand-name">{{ t('brand_name') }}</div>
+  </div>
+
+  <nav class="nav flex-column gap-1">
+
+    <!-- Home -->
+    <a class="nav-link {{ 'active' if nav_active=='home' else '' }}"
+       href="{{ url_for('home') }}">
+      {{ t('home') }}
+    </a>
+
+    <!-- Personnel -->
+    <a class="nav-link {{ 'active' if nav_active=='personnel' else '' }}"
+       href="{{ url_for('personnel') }}">
+      {{ t('personnel') }}
+    </a>
+
+    <!-- External: Company site -->
+    <a class="nav-link"
+       href="https://www.pharmamondialcy.com/"
+       target="_blank"
+       rel="noopener noreferrer">
+      {{ t('contact') }}
+    </a>
+
+    <!-- Support -->
+    <a class="nav-link {{ 'active' if nav_active=='support' else '' }}"
+       href="{{ url_for('support') }}">
+      {{ t('support') }}
+    </a>
+
+    <!-- Inventory (group) -->
+    <div class="nav-group">
+      <!-- Group label (not a link) -->
+      <div class="nav-link {{ 'active' if nav_active=='inventory' else '' }}"
+           style="cursor:default;">
+        {{ t('inventory') }}
+      </div>
+
+      <div class="nav-sub">
+        <!-- Products table -->
+        <a class="nav-sublink {{ 'active' if sub_active=='products' else '' }}"
+           href="{{ url_for('inventory_products') }}">
+          {{ t('products_title') }} – Table
+        </a>
+
+        <!-- Stock -->
+        <a class="nav-sublink {{ 'active' if sub_active=='stock' else '' }}"
+           href="{{ url_for('inventory_stock') }}">
+          {{ t('inventory_instock') }}
+        </a>
+
+        <!-- Reports -->
+        <a class="nav-sublink {{ 'active' if sub_active=='reports' else '' }}"
+           href="{{ url_for('inventory_reports') }}">
+          {{ t('reports_title') }}
+        </a>
+      </div>
+    </div>
+
+    <!-- Finance -->
+    <a class="nav-link {{ 'active' if nav_active=='finance' else '' }}"
+       href="{{ url_for('finance') }}">
+      {{ t('finance') }}
+    </a>
+
+    <!-- Logout -->
+    <a class="nav-link text-danger" href="{{ url_for('logout') }}">
+      {{ t('log_out') if t else 'Log out' }}
+    </a>
+  </nav>
+
+  <!-- Footer: last updated -->
+  <div class="text-secondary small mt-4">
+    {{ t('updated') }}:<br>
+    {{ now.strftime('%Y-%m-%d %H:%M') }} UTC
+  </div>
+</aside>

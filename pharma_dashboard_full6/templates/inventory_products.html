@@ -1,0 +1,456 @@
+{% extends "base_dashboard.html" %}
+
+{% block page_title %}
+  {{ t('inventory_heading') }} – {{ t('products_title') }} | {{ t('brand_name') }}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* search / filter bar */
+  .search-input { background:#0f1828; border:1px solid rgba(255,255,255,.18); color:#fff; }
+  .search-input::placeholder { color:#94a3b8; }
+  .btn-ghost { background:rgba(255,255,255,.06); color:#fff; border:1px solid rgba(255,255,255,.18); }
+  .btn-ghost:hover { background:rgba(255,255,255,.12); }
+
+  /* cards & table */
+  .card-dark { background:#121a29; border:1px solid rgba(255,255,255,.08); border-radius:16px; color:#fff; }
+  .card-dark .card-header { border-bottom:1px solid rgba(255,255,255,.12); background:transparent; color:#fff; }
+  .card-dark .form-control, .card-dark .form-select { background:rgba(255,255,255,.9); border:none; color:#111; }
+
+  .table-products {
+    --bs-table-bg: transparent; --bs-table-color:#fff; --bs-table-border-color:rgba(255,255,255,.18);
+    font-size:.8rem;
+  }
+  .table-products thead tr { background:#1b2435; }
+  .table-products thead th { border-bottom:1px solid rgba(255,255,255,.3)!important; color:#fff; font-weight:600; vertical-align:middle; white-space:nowrap; }
+  .table-products tbody td { border-top:1px solid rgba(255,255,255,.18); vertical-align:middle; white-space:nowrap; }
+
+  /* right info panel */
+  .side-panel { position:sticky; top:1rem; background:#0e2b2f; border:1px solid rgba(255,255,255,.1); border-radius:16px; color:#e2e8f0; padding:1rem; }
+  .pill { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16); border-radius:999px; padding:.25rem .5rem; font-size:.72rem; color:#cbd5e1; }
+  .bar { height:10px; border-radius:8px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .bar>span { display:block; height:100%; background:#8bd5c5; width:var(--w,40%); }
+
+  /* modal dark */
+  .modal-content.bg-dark, .modal-content[data-dark="1"] { background-color:#0f1828!important; border:1px solid rgba(255,255,255,.15); border-radius:16px; color:#fff; }
+  .modal-content[data-dark="1"] .form-control { background:#fff; color:#111; border:none; }
+  .btn-close-white{ filter:invert(1); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+  {# flash messages #}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mb-3">
+      {% for category, msg in messages %}
+        <div class="alert alert-{{ category }} py-2 px-3 mb-2">{{ msg }}</div>
+      {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {# search bar #}
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <input id="searchProducts" class="form-control form-control-sm search-input"
+           placeholder="Search products by brand, generic, code, barcode, batch…">
+    <button id="clearSearch" class="btn btn-ghost btn-sm">Clear</button>
+    <span class="ms-auto small text-white-50">
+      <span id="matchCount">{{ products|length }}</span> / {{ products|length }} {{ t('products_title') }}
+    </span>
+  </div>
+
+  <div class="row g-4">
+    <!-- products table -->
+    <div class="col-xl-8 order-2 order-xl-1">
+      <div class="card-dark p-3 h-100">
+        <div class="d-flex justify-content-between flex-wrap align-items-center mb-3 gap-2">
+          <div>
+            <h2 class="h5 text-white mb-0">{{ t('products_title') }}</h2>
+            <div class="text-secondary small">{{ products|length }} {{ t('products_title') }}</div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-primary btn-sm"
+                    data-bs-toggle="modal" data-bs-target="#addProductModal">
+              {{ t('add_product') }}
+            </button>
+
+            <button class="btn btn-ghost btn-sm"
+                    data-bs-toggle="modal" data-bs-target="#importProductsModal">
+              {{ t('upload_excel') }}
+            </button>
+
+            <a class="btn btn-ghost btn-sm"
+               href="{{ url_for('download_product_template') }}">
+              {{ t('download_template') }}
+            </a>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height:420px; overflow:auto;">
+          <table id="productsTable" class="table table-products table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Brand Name</th>
+                <th>General Name</th>
+                <th>Dose</th>
+                <th>Packaging</th>
+                <th>Product Code</th>
+                <th>Barcode</th>
+                <th>Batch Number</th>
+                <th>Mtg. Date</th>
+                <th>Exp. Date</th>
+                <th>Entrance Date</th>
+                <th class="text-end">{{ t('edit_label') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in products %}
+              <tr>
+                <td class="text-white">
+                  <div class="fw-semibold prod-name">{{ p.name }}</div>
+                  <div class="text-white-50 small prod-sku">{{ p.sku }}</div>
+                </td>
+                <td class="prod-gname">{{ p.generic_name or '-' }}</td>
+                <td class="prod-dose">{{ p.dose or '-' }}</td>
+                <td class="prod-pack">{{ p.packaging or (p.unit or '-') }}</td>
+                <td class="prod-pcode">{{ p.product_code or p.sku }}</td>
+                <td class="prod-barcode">{{ p.barcode or '—' }}</td>
+                <td class="prod-batch">{{ p.batch_no or '—' }}</td>
+                <td class="prod-mfg">
+                  {% if p.mfg_date %}{{ p.mfg_date.strftime('%Y-%m') }}{% else %}—{% endif %}
+                </td>
+                <td class="prod-exp">
+                  {% if p.expiry_date %}{{ p.expiry_date.strftime('%Y-%m') }}{% else %}—{% endif %}
+                </td>
+                <td class="prod-enter">
+                  {% if p.created_at %}{{ p.created_at.strftime('%Y-%m-%d') }}{% else %}—{% endif %}
+                </td>
+                <td class="text-end">
+                  <button class="btn btn-sm btn-outline-light"
+                          style="border-color:rgba(255,255,255,.4);"
+                          data-bs-toggle="modal"
+                          data-bs-target="#editProductModal-{{ p.id }}">
+                    {{ t('edit_label') }}
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+      {# ✅ فرم «افزودن محصول» که پایین صفحه بود، حذف شد. #}
+    </div>
+
+    <!-- side summary -->
+    <div class="col-xl-4 order-1 order-xl-2">
+      {% set sp = products[0] if products and products|length>0 else None %}
+      <div class="side-panel">
+        {% if sp %}
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="rounded" style="width:54px;height:54px;background:#103b3f;border:1px solid rgba(255,255,255,.15)"></div>
+            <div>
+              <div class="h6 mb-0">{{ sp.name }}</div>
+              <div class="small text-white-50">{{ sp.category or '-' }} / {{ sp.unit or '—' }}</div>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6"><div class="pill">SKU</div></div>
+            <div class="col-6 text-end">{{ sp.sku }}</div>
+            <div class="col-6"><div class="pill">{{ t('buy_label') }}</div></div>
+            <div class="col-6 text-end">
+              {% if sp.cost_price is not none %}${{ "{:,.2f}".format(sp.cost_price) }}{% else %}—{% endif %}
+            </div>
+            <div class="col-6"><div class="pill">{{ t('sell_label') }}</div></div>
+            <div class="col-6 text-end">
+              {% if sp.sell_price is not none %}${{ "{:,.2f}".format(sp.sell_price) }}{% else %}—{% endif %}
+            </div>
+            <div class="col-6"><div class="pill">{{ t('min_stock') }}</div></div>
+            <div class="col-6 text-end">
+              {% if sp.min_stock is not none %}{{ sp.min_stock }}{% else %}—{% endif %}
+            </div>
+          </div>
+
+          <hr class="border border-light border-opacity-25">
+
+          <div class="mb-3">
+            <div class="mb-1">Stock by location</div>
+            <div class="bar mb-2"><span style="--w:70%"></span></div>
+            <div class="bar mb-2"><span style="--w:40%"></span></div>
+            <div class="bar"><span style="--w:25%"></span></div>
+          </div>
+
+          <div class="mt-3">
+            <a href="{{ url_for('inventory_stock') }}" class="btn btn-ghost btn-sm w-100">Detail</a>
+          </div>
+        {% else %}
+          <div class="text-white-50">No product yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ADD PRODUCT MODAL ===== -->
+  <div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content bg-dark text-white" data-dark="1">
+        <form action="{{ url_for('inventory_product_add') }}" method="post">
+          <div class="modal-header">
+            <h5 class="modal-title text-white">{{ t('add_product') }}</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-2">
+              <div class="col-12">
+                <label class="form-label text-white mb-1">{{ t('name') }}</label>
+                <input class="form-control form-control-sm" name="name" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">SKU</label>
+                <input class="form-control form-control-sm" name="sku" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">{{ t('category_label') }}</label>
+                <input class="form-control form-control-sm" name="category">
+              </div>
+
+              <div class="col-6">
+                <label class="form-label text-white mb-1">General Name</label>
+                <input class="form-control form-control-sm" name="generic_name">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">Dose</label>
+                <input class="form-control form-control-sm" name="dose" placeholder="e.g. 500mg">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">Packaging</label>
+                <input class="form-control form-control-sm" name="packaging" placeholder="box / vial / bottle">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">Product Code</label>
+                <input class="form-control form-control-sm" name="product_code">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">Barcode</label>
+                <input class="form-control form-control-sm" name="barcode">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">Batch Number</label>
+                <input class="form-control form-control-sm" name="batch_no">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">Mfg. Date</label>
+                <input class="form-control form-control-sm" type="month" name="mfg_date">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">Exp. Date</label>
+                <input class="form-control form-control-sm" type="month" name="expiry_date">
+              </div>
+
+              <div class="col-6">
+                <label class="form-label text-white mb-1">{{ t('unit_label') }}</label>
+                <input class="form-control form-control-sm" name="unit" placeholder="box / vial / ...">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">{{ t('min_stock') }}</label>
+                <input class="form-control form-control-sm" type="number" name="min_stock" placeholder="e.g. 500">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">{{ t('cost_price_label') }}</label>
+                <input class="form-control form-control-sm" type="number" step="0.01" name="cost_price">
+              </div>
+              <div class="col-6">
+                <label class="form-label text-white mb-1">{{ t('sell_price_label') }}</label>
+                <input class="form-control form-control-sm" type="number" step="0.01" name="sell_price">
+              </div>
+              <div class="col-12">
+                <input type="hidden" name="is_active" value="0">
+                <div class="form-check text-white-50">
+                  <input class="form-check-input bg-dark border-light" type="checkbox" name="is_active" id="is_active_new" value="1" checked>
+                  <label class="form-check-label text-white" for="is_active_new">{{ t('active_label') }}</label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" type="button">Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">{{ t('save') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== IMPORT PRODUCTS MODAL ===== -->
+  <div class="modal fade" id="importProductsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content bg-dark text-white" data-dark="1">
+        <form action="{{ url_for('inventory_products_import') }}" method="post" enctype="multipart/form-data">
+          <div class="modal-header">
+            <h5 class="modal-title text-white">{{ t('upload_excel') }}</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-2 small text-white-50">
+              Columns: name, sku, category, unit, generic_name, dose, packaging, product_code, barcode, batch_no, mfg_date, expiry_date, cost_price, sell_price, min_stock, is_active
+            </div>
+            <input class="form-control" type="file" name="file" accept=".csv,.xls,.xlsx" required>
+            <div class="form-check mt-3">
+              <input class="form-check-input" type="checkbox" name="update_existing" id="update_existing">
+              <label class="form-check-label" for="update_existing">Upsert by SKU (update existing rows)</label>
+            </div>
+            <div class="mt-3">
+              <a href="{{ url_for('download_product_template') }}" class="link-light">{{ t('download_template') }}</a>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" type="button">Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">Import</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT MODALS -->
+  {% for p in products %}
+  <div class="modal fade" id="editProductModal-{{ p.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content bg-dark text-white" data-dark="1">
+        <form action="{{ url_for('inventory_product_update', prod_id=p.id) }}" method="post">
+          <div class="modal-header">
+            <h5 class="modal-title text-white">{{ t('edit_label') }} – {{ t('products_title') }} #{{ p.id }}</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">{{ t('name') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="name" value="{{ p.name }}" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">SKU</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="sku" value="{{ p.sku }}" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">{{ t('category_label') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="category" value="{{ p.category or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">{{ t('unit_label') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="unit" value="{{ p.unit or '' }}">
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">General Name</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="generic_name" value="{{ p.generic_name or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">Dose</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="dose" value="{{ p.dose or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">Packaging</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="packaging" value="{{ p.packaging or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">Product Code</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="product_code" value="{{ p.product_code or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">Barcode</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="barcode" value="{{ p.barcode or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">Batch Number</label>
+                <input class="form-control form-control-sm bg-light text-dark" name="batch_no" value="{{ p.batch_no or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">Mfg. Date</label>
+                <input class="form-control form-control-sm bg-light text-dark" type="month" name="mfg_date"
+                       value="{% if p.mfg_date %}{{ p.mfg_date.strftime('%Y-%m') }}{% endif %}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">Exp. Date</label>
+                <input class="form-control form-control-sm bg-light text-dark" type="month" name="expiry_date"
+                       value="{% if p.expiry_date %}{{ p.expiry_date.strftime('%Y-%m') }}{% endif %}">
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label text-white mb-1">{{ t('cost_price_label') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark" type="number" step="0.01" name="cost_price" value="{% if p.cost_price is not none %}{{ p.cost_price }}{% endif %}">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-white mb-1">{{ t('sell_price_label') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark" type="number" step="0.01" name="sell_price" value="{% if p.sell_price is not none %}{{ p.sell_price }}{% endif %}">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-white mb-1">{{ t('min_stock') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark" type="number" name="min_stock" value="{% if p.min_stock is not none %}{{ p.min_stock }}{% endif %}">
+              </div>
+
+              <div class="col-12">
+                <input type="hidden" name="is_active" value="0">
+                <div class="form-check text-white-50">
+                  <input class="form-check-input bg-dark border-light" type="checkbox" name="is_active" id="is_active_{{ p.id }}" value="1" {% if p.is_active %}checked{% endif %}>
+                  <label class="form-check-label text-white" for="is_active_{{ p.id }}">{{ t('active_label') }}</label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" type="button">Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">{{ t('save') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // live filter table rows (now also dates)
+  (function(){
+    const q = document.getElementById('searchProducts');
+    const clear = document.getElementById('clearSearch');
+    const tbody = document.querySelector('#productsTable tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    const matchCount = document.getElementById('matchCount');
+
+    const norm = s => (s||'').toString().toLowerCase().trim();
+
+    function filter(){
+      const term = norm(q.value);
+      let shown = 0;
+      rows.forEach(tr => {
+        const t1  = norm(tr.querySelector('.prod-name')?.textContent);
+        const t2  = norm(tr.querySelector('.prod-sku')?.textContent);
+        const t3  = norm(tr.querySelector('.prod-gname')?.textContent);
+        const t4  = norm(tr.querySelector('.prod-dose')?.textContent);
+        const t5  = norm(tr.querySelector('.prod-pack')?.textContent);
+        const t6  = norm(tr.querySelector('.prod-pcode')?.textContent);
+        const t7  = norm(tr.querySelector('.prod-barcode')?.textContent);
+        const t8  = norm(tr.querySelector('.prod-batch')?.textContent);
+        const t9  = norm(tr.querySelector('.prod-mfg')?.textContent);
+        const t10 = norm(tr.querySelector('.prod-exp')?.textContent);
+        const t11 = norm(tr.querySelector('.prod-enter')?.textContent);
+        const hit = !term || [t1,t2,t3,t4,t5,t6,t7,t8,t9,t10,t11].some(v => v.includes(term));
+        tr.style.display = hit ? '' : 'none';
+        if (hit) shown++;
+      });
+      matchCount.textContent = shown;
+    }
+
+    q.addEventListener('input', filter);
+    clear.addEventListener('click', () => { q.value=''; filter(); q.focus(); });
+    filter();
+  })();
+</script>
+{% endblock %}

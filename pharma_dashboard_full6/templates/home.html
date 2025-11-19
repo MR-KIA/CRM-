@@ -1,0 +1,405 @@
+{% extends "base_dashboard.html" %}
+
+{# ---------- page meta/title ---------- #}
+{% block page_title %}{{ t('home') }}{% endblock %}
+
+{% block page_header_title %}
+  {{ t('home') }}
+{% endblock %}
+
+{% block page_header_sub %}
+  {{ t('sales_trend') }}
+{% endblock %}
+
+{# همون منوی زبان و آپدیت تایم پیشفرض base_dashboard خوبه،
+   پس page_header_right رو override نمی‌کنیم. #}
+
+
+{# ---------- extra head (page-only CSS) ---------- #}
+{% block extra_head %}
+<style>
+  .stat-card {
+    background: radial-gradient(circle at 20% 20%, rgba(59,130,246,.15) 0%, rgba(0,0,0,0) 60%);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 16px;
+    padding: 1rem 1.25rem;
+    color: #fff;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .stat-label {
+    font-size:.8rem;
+    color:#9ca3af;
+    font-weight:500;
+    text-transform:uppercase;
+  }
+  .stat-value {
+    font-size:1.4rem;
+    font-weight:600;
+    color:#fff;
+    line-height:1.2;
+  }
+  .stat-trend {
+    font-size:.8rem;
+    font-weight:500;
+  }
+  .trend-up   { color:#4ade80; }
+  .trend-down { color:#f87171; }
+
+  /* LOW STOCK ALERT BOXES */
+  .low-stock-card {
+    background: radial-gradient(circle at 20% 20%, rgba(239,68,68,.18) 0%, rgba(0,0,0,0) 60%);
+    border:1px solid rgba(239,68,68,.5);
+    border-radius:16px;
+    color:#fff;
+    padding:1rem 1.25rem;
+    font-size:.8rem;
+    line-height:1.4;
+  }
+  .low-stock-title {
+    font-size:.8rem;
+    font-weight:600;
+    color:#fca5a5;
+    margin-bottom:.5rem;
+    display:flex;
+    align-items:center;
+    gap:.4rem;
+  }
+  .low-stock-item {
+    display:flex;
+    justify-content:space-between;
+    border-top:1px solid rgba(255,255,255,.15);
+    padding-top:.4rem;
+    margin-top:.4rem;
+    font-size:.75rem;
+  }
+  .low-stock-left { max-width:70%; }
+  .low-stock-right {
+    text-align:right;
+    white-space:nowrap;
+    font-weight:600;
+    color:#fff;
+    font-size:.75rem;
+  }
+  .low-stock-qty { color:#fff; }
+  .low-stock-min {
+    color:#f87171;
+    font-size:.7rem;
+  }
+
+  /* chart card */
+  .chart-card {
+    background:#121a29;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:16px;
+    padding:1rem 1rem 1.5rem;
+    color:#fff;
+    min-height:300px;
+  }
+  .chart-header {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:1rem;
+  }
+  .chart-title {
+    color:#fff;
+    font-size:1rem;
+    font-weight:600;
+    margin:0;
+  }
+  .chart-sub {
+    font-size:.8rem;
+    color:#9ca3af;
+  }
+  canvas { max-height:220px; }
+
+  /* top5 table */
+  .table-top5 {
+    --bs-table-bg: transparent;
+    --bs-table-color: #fff;
+    --bs-table-border-color: rgba(255,255,255,.18);
+    font-size: .8rem;
+  }
+  .table-top5 thead tr { background-color:#1b2435; }
+  .table-top5 thead th {
+    border-bottom:1px solid rgba(255,255,255,.3) !important;
+    color:#fff;
+    font-weight:600;
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+  .table-top5 tbody td {
+    border-top:1px solid rgba(255,255,255,.18);
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+
+  .rank-badge {
+    background:rgba(255,255,255,.07);
+    border:1px solid rgba(255,255,255,.2);
+    border-radius:.5rem;
+    font-size:.7rem;
+    font-weight:600;
+    padding:.25rem .5rem;
+    color:#fff;
+    min-width:2rem;
+    text-align:center;
+    display:inline-block;
+  }
+</style>
+{% endblock %}
+
+
+{# ---------- page body ---------- #}
+{% block content %}
+
+  <!-- KPI row -->
+  <div class="row g-3 mb-4">
+
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('total_sales') }} ({{ t('usd') }})</div>
+        <div class="stat-value">${{ "{:,.0f}".format(total_sales) }}</div>
+        <div class="stat-trend">
+          {% if mom >= 0 %}
+            <span class="trend-up">▲ {{ mom }}% {{ t('mom') }}</span>
+          {% else %}
+            <span class="trend-down">▼ {{ mom }}% {{ t('mom') }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('total_units') }}</div>
+        <div class="stat-value">{{ "{:,.0f}".format(total_units) }}</div>
+        <div class="stat-trend">
+          {% if yoy >= 0 %}
+            <span class="trend-up">▲ {{ yoy }}% {{ t('yoy') }}</span>
+          {% else %}
+            <span class="trend-down">▼ {{ yoy }}% {{ t('yoy') }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('mom') }}</div>
+        <div class="stat-value">
+          {% if mom >= 0 %}
+            <span class="trend-up">+{{ mom }}%</span>
+          {% else %}
+            <span class="trend-down">{{ mom }}%</span>
+          {% endif %}
+        </div>
+        <div class="text-secondary" style="font-size:.75rem;">
+          Month-over-Month
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('yoy') }}</div>
+        <div class="stat-value">
+          {% if yoy >= 0 %}
+            <span class="trend-up">+{{ yoy }}%</span>
+          {% else %}
+            <span class="trend-down">{{ yoy }}%</span>
+          {% endif %}
+        </div>
+        <div class="text-secondary" style="font-size:.75rem;">
+          Year-over-Year
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /KPI row -->
+
+
+  <!-- row: chart + right column (alerts + top5) -->
+  <div class="row g-4 mb-5">
+    <!-- chart -->
+    <div class="col-lg-8">
+      <div class="chart-card h-100">
+        <div class="chart-header">
+          <div>
+            <h2 class="chart-title">{{ t('sales_trend') }}</h2>
+            <div class="chart-sub">{{ t('total_sales') }} / {{ t('total_units') }}</div>
+          </div>
+          <div class="text-secondary small">
+            {{ t('currency') }}: {{ t('usd') }}
+          </div>
+        </div>
+
+        <canvas id="salesChart"></canvas>
+      </div>
+    </div>
+
+    <!-- right column: Low stock alerts + top5 -->
+    <div class="col-lg-4 d-flex flex-column gap-4">
+
+      <!-- LOW STOCK ALERTS -->
+      <div class="low-stock-card">
+        <div class="low-stock-title">
+          <span>⚠ Low Stock Alerts</span>
+          <span style="font-size:.7rem;color:#f87171;font-weight:500;">
+            critical items
+          </span>
+        </div>
+
+        {% if low_stock_alerts and low_stock_alerts|length > 0 %}
+          {% for a in low_stock_alerts %}
+          <div class="low-stock-item">
+            <div class="low-stock-left">
+              <div class="text-white fw-semibold" style="font-size:.8rem;">
+                {{ a.product_name }}
+              </div>
+              <div class="text-white-50" style="font-size:.7rem;">
+                SKU: {{ a.sku }}
+              </div>
+            </div>
+            <div class="low-stock-right">
+              <div class="low-stock-qty">
+                {{ a.total_qty }} in stock
+              </div>
+              <div class="low-stock-min">
+                min {{ a.min_stock }}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-white-50" style="font-size:.75rem;">
+            All good. No critical stock.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- TOP 5 -->
+      <div class="card-dark p-3 flex-grow-1">
+        <div class="card-header p-0 mb-3 border-0">
+          <h2 class="h6 text-white mb-1">{{ t('top5') }}</h2>
+          <div class="text-secondary small">{{ t('share_of_portfolio') }}</div>
+        </div>
+
+        <div class="table-responsive" style="max-height:260px; overflow:auto;">
+          <table class="table table-top5 table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="min-width:40px;">#</th>
+                <th style="min-width:120px;">{{ t('brand') }} / {{ t('sku') }}</th>
+                <th class="text-end" style="min-width:80px;">{{ t('sales') }}</th>
+                <th class="text-end" style="min-width:60px;">{{ t('units') }}</th>
+                <th class="text-end" style="min-width:60px;">{{ t('share') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in top5 %}
+              <tr>
+                <td><span class="rank-badge">{{ row.rank }}</span></td>
+                <td class="text-white">
+                  <div class="fw-semibold">{{ row.brand }}</div>
+                  <div class="text-white-50 small">{{ row.sku }}</div>
+                </td>
+                <td class="text-end">
+                  ${{ "{:,.0f}".format(row.sales) }}
+                </td>
+                <td class="text-end">
+                  {{ "{:,.0f}".format(row.units) }}
+                </td>
+                <td class="text-end">
+                  {{ row.share }}%
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+      </div><!-- /top5 card -->
+
+    </div><!-- /right col -->
+  </div><!-- /row -->
+
+{% endblock %}
+
+
+{# ---------- page scripts ---------- #}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+  const ctx = document.getElementById('salesChart');
+  if (!ctx) return;
+
+  const labels = {{ labels|safe }};
+  const salesData = {{ sales_values|safe }};
+  const unitsData = {{ unit_values|safe }};
+
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          type: 'bar',
+          label: '{{ t("total_sales") }} ($)',
+          data: salesData,
+          yAxisID: 'y',
+          borderWidth: 1,
+          backgroundColor: 'rgba(59,130,246,0.4)',
+          borderColor: 'rgba(59,130,246,1)'
+        },
+        {
+          type: 'line',
+          label: '{{ t("total_units") }}',
+          data: unitsData,
+          yAxisID: 'y1',
+          tension: 0.3,
+          pointRadius: 3,
+          borderWidth: 2,
+          borderColor: 'rgba(16,185,129,1)',
+          backgroundColor: 'rgba(16,185,129,0.2)'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          beginAtZero: true,
+          grid: { color: 'rgba(255,255,255,.07)' },
+          ticks: { color: '#fff' }
+        },
+        y1: {
+          beginAtZero: true,
+          position: 'right',
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#fff' }
+        },
+        x: {
+          ticks: { color: '#fff' },
+          grid: { color: 'rgba(255,255,255,.07)' }
+        }
+      },
+      plugins: {
+        legend: {
+          labels: {
+            color: '#fff',
+            font: { size: 11 }
+          }
+        }
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

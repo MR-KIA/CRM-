@@ -1,0 +1,127 @@
+{% extends "base_dashboard.html" %}
+
+{% block page_title %}{{ t('support') }}{% endblock %}
+
+{% block page_header_title %}
+  {{ t('support') }}
+{% endblock %}
+
+{% block page_header_sub %}
+  {{ t('help_assistance') }}
+{% endblock %}
+
+{# از همون منوی زبان و آپدیت دیفالت base استفاده می‌کنیم،
+   پس نیازی نیست block page_header_right رو override کنیم #}
+
+{% block content %}
+
+<div class="row g-4 mb-4">
+
+  <!-- Open ticket form -->
+  <div class="col-lg-6">
+    <div class="card-dark p-3 h-100">
+      <div class="card-header p-0 mb-3 border-0">
+        <h2 class="h5 text-white mb-1">Open Support Ticket</h2>
+        <div class="text-secondary small">
+          Having an issue? Send details to internal support.
+        </div>
+      </div>
+
+      <!-- NOTE: backend route not implemented yet -->
+      <form method="post" action="#" class="row g-2">
+        <div class="col-12">
+          <label class="form-label text-white mb-1">Your Name</label>
+          <input class="form-control form-control-sm" name="contact_name" required>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label text-white mb-1">Your Email</label>
+          <input class="form-control form-control-sm" name="contact_email" type="email" required>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label text-white mb-1">Subject</label>
+          <input class="form-control form-control-sm" name="subject" placeholder="Example: Can't update stock">
+        </div>
+
+        <div class="col-12">
+          <label class="form-label text-white mb-1">Details</label>
+          <textarea class="form-control form-control-sm" name="details" rows="4"
+                    placeholder="Tell us what happened..."></textarea>
+        </div>
+
+        <div class="col-12 text-end">
+          <button class="btn btn-primary btn-sm" disabled>
+            Submit Ticket
+          </button>
+          {# disabled for now because there's no /support/ticket POST route yet #}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FAQ / help info -->
+  <div class="col-lg-6">
+    <div class="card-dark p-3 h-100">
+      <div class="card-header p-0 mb-3 border-0">
+        <h2 class="h5 text-white mb-1">Help / FAQ</h2>
+        <div class="text-secondary small">
+          Quick info & escalation contacts
+        </div>
+      </div>
+
+      <div class="text-white small" style="line-height:1.5;">
+        <div class="mb-3">
+          <div class="fw-semibold text-info mb-1">🔑 Password / Login</div>
+          <div class="text-white-50">
+            If you forgot your password, contact admin to reset your account.
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="fw-semibold text-info mb-1">📦 Inventory problems</div>
+          <div class="text-white-50">
+            • Can't edit a product?<br>
+            • Quantity not updating?<br>
+            Mention the SKU and warehouse in your ticket so we can trace the movement.
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="fw-semibold text-info mb-1">💊 Low stock alerts on dashboard</div>
+          <div class="text-white-50">
+            inVEST dashboard will warn you when total qty of a product
+            drops below the limit (Min Stock) you set in Products.
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <div class="fw-semibold text-info mb-1">📞 Emergency / urgent</div>
+          <div class="text-white-50">
+            For critical issues (shipment stuck, regulatory docs, etc.)
+            call ops immediately.
+          </div>
+        </div>
+
+        <hr class="border-secondary">
+
+        <div class="text-white-50">
+          External site:
+          <a href="https://www.pharmamondialcy.com/"
+             class="link-light text-decoration-underline"
+             target="_blank"
+             rel="noopener noreferrer">
+            pharmamondialcy.com
+          </a>
+        </div>
+
+        <div class="text-white-50 mt-2">
+          Last update: {{ now.strftime('%Y-%m-%d %H:%M') }} UTC
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /row -->
+
+{% endblock %}

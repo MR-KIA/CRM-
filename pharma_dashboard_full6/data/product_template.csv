@@ -1,0 +1,2 @@
+name,sku,category,unit,generic_name,dose,packaging,product_code,barcode,batch_no,mfg_date,expiry_date,cost_price,sell_price,min_stock,is_active
+Paracetamol 500mg,PCM-500,OTC,box,Paracetamol,500mg,box,P500-OTC,1234567890123,BCH-001,2025-01,2027-01,1.5,2.2,500,1

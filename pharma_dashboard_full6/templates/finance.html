@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>{{ t('finance') }} | inVEST Pharma</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body.bg-dash {
+      background-color:#0a0f1a;
+      color:#fff;
+      min-height:100vh;
+    }
+    .dashboard { position:relative; padding:1rem; }
+    .content { max-width:1400px; margin:0 auto; }
+
+    .card-dark {
+      background:#121a29;
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:16px;
+      color:#fff;
+    }
+    .card-dark .card-header {
+      border-bottom:1px solid rgba(255,255,255,.12);
+      background:transparent;
+      color:#fff;
+    }
+    .subtle-label {
+      font-size:.8rem;
+      font-weight:500;
+      color:#9ca3af;
+    }
+    .table-mini {
+      --bs-table-bg:transparent;
+      --bs-table-color:#fff;
+      --bs-table-border-color:rgba(255,255,255,.18);
+      font-size:.8rem;
+    }
+    .table-mini thead tr {
+      background-color:#1b2435;
+    }
+    .table-mini thead th {
+      border-bottom:1px solid rgba(255,255,255,.3) !important;
+      color:#fff;
+      font-weight:600;
+      vertical-align:middle;
+      white-space:nowrap;
+    }
+    .table-mini tbody td {
+      border-top:1px solid rgba(255,255,255,.18);
+      vertical-align:middle;
+      white-space:nowrap;
+    }
+    .status-badge {
+      border-radius:.5rem;
+      font-size:.7rem;
+      padding:.25rem .4rem;
+      line-height:1;
+      white-space:nowrap;
+      border:1px solid rgba(255,255,255,.3);
+      background:rgba(255,255,255,.08);
+      color:#fff;
+    }
+    .status-paid {
+      background:rgba(16,185,129,.15);
+      border-color:rgba(16,185,129,.4);
+      color:#6ee7b7;
+    }
+    .status-pending {
+      background:rgba(251,191,36,.15);
+      border-color:rgba(251,191,36,.4);
+      color:#fde68a;
+    }
+
+    /* sidebar (copy style from dispatch_console) */
+    .sidebar-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 20% 20%, rgba(0,0,0,.6) 0%, rgba(0,0,0,.2) 60%);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .2s ease;
+      z-index: 998;
+    }
+    .sidebar-overlay.show {
+      opacity: 1;
+      visibility: visible;
+    }
+    .sidebar-offcanvas {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 270px;
+      max-width: 85%;
+      height: 100%;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 0% 0%, rgba(30,41,59,.7) 0%, rgba(2,6,23,.4) 70%);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      border-left: 1px solid rgba(255,255,255,.12);
+      box-shadow: -24px 0 64px rgba(0,0,0,.9);
+      border-top-left-radius: 18px;
+      border-bottom-left-radius: 18px;
+      color: #fff;
+      padding: 1rem 1rem 1.25rem;
+      transform: translateX(100%);
+      transition: transform .25s cubic-bezier(.2,.8,.4,1);
+    }
+    .sidebar-offcanvas.show {
+      transform: translateX(0);
+    }
+    .sidebar-header-row {
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      margin-bottom:1.25rem;
+    }
+    .sidebar-brand-block {
+      display:flex;
+      align-items:center;
+      gap:.6rem;
+    }
+    .sidebar-logo-bubble {
+      width:40px;
+      height:40px;
+      border-radius:12px;
+      background:radial-gradient(circle at 30% 30%, #38bdf8 0%, #0ea5e9 40%, #1e293b 70%);
+      box-shadow:0 12px 24px rgba(56,189,248,.4);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:.9rem;
+      font-weight:600;
+      color:#fff;
+      border:1px solid rgba(255,255,255,.3);
+    }
+    .sidebar-brand-texts {
+      display:flex;
+      flex-direction:column;
+      line-height:1.2;
+    }
+    .sidebar-brand-name {
+      color:#fff;
+      font-size:.9rem;
+      font-weight:600;
+      letter-spacing:-.03em;
+    }
+    .sidebar-brand-sub {
+      font-size:.7rem;
+      color:#94a3b8;
+      font-weight:400;
+    }
+    .sidebar-close-btn {
+      background:rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.22);
+      color:#fff;
+      border-radius:10px;
+      font-size:.8rem;
+      line-height:1;
+      padding:.4rem .5rem .45rem;
+      cursor:pointer;
+      box-shadow:0 10px 24px rgba(0,0,0,.6);
+    }
+    .sidebar-close-btn:hover {
+      background:rgba(255,255,255,.12);
+    }
+    .sidebar-nav-scroll {
+      flex:1;
+      min-height:0;
+      overflow-y:auto;
+      padding-right:.25rem;
+    }
+
+    .sidebar-section-label {
+      font-size:.7rem;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      font-weight:500;
+      color:#64748b;
+      margin-bottom:.5rem;
+      padding-left:.25rem;
+      display:flex;
+      align-items:center;
+      gap:.4rem;
+    }
+    .sidebar-section {
+      margin-bottom:1rem;
+    }
+    .sidebar-link-row {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      text-decoration:none;
+      background:rgba(255,255,255,0);
+      border:1px solid rgba(255,255,255,0);
+      border-radius:12px;
+      padding:.6rem .7rem;
+      margin-bottom:.4rem;
+      transition:all .15s ease;
+      position:relative;
+      color:#fff;
+    }
+    .sidebar-link-row:hover {
+      background:rgba(255,255,255,.07);
+      border-color:rgba(255,255,255,.18);
+      box-shadow:0 16px 32px rgba(0,0,0,.7);
+    }
+    .sidebar-link-row.active {
+      background:radial-gradient(circle at 0% 0%, rgba(59,130,246,.18) 0%, rgba(0,0,0,0) 70%);
+      border-color:rgba(59,130,246,.5);
+      box-shadow:0 16px 32px rgba(37,99,235,.7);
+    }
+
+    .sidebar-link-main { display:flex; align-items:flex-start; gap:.6rem; min-width:0; }
+    .sidebar-icon-circle {
+      width:32px; height:32px; min-width:32px;
+      border-radius:10px;
+      background:rgba(15,23,42,.6);
+      border:1px solid rgba(255,255,255,.15);
+      box-shadow:0 8px 20px rgba(0,0,0,.7);
+      display:flex; align-items:center; justify-content:center;
+      font-size:.8rem; line-height:1; color:#fff;
+    }
+    .sidebar-link-texts { min-width:0; }
+    .sidebar-link-title {
+      font-size:.8rem;
+      font-weight:600;
+      color:#fff;
+      line-height:1.2;
+    }
+    .sidebar-link-desc {
+      font-size:.7rem;
+      line-height:1.2;
+      color:#94a3b8;
+      white-space:nowrap;
+      text-overflow:ellipsis;
+      overflow:hidden;
+    }
+    .sidebar-link-pill {
+      font-size:.7rem;
+      color:#94a3b8;
+      background:rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.18);
+      border-radius:999px;
+      line-height:1;
+      padding:.35rem .6rem .4rem;
+      white-space:nowrap;
+    }
+    .sidebar-link-row.active .sidebar-link-pill {
+      background:rgba(37,99,235,.15);
+      border-color:rgba(37,99,235,.5);
+      color:#60a5fa;
+    }
+
+    .sidebar-sub-block {
+      margin-left:2.4rem;
+      margin-top:.4rem;
+      margin-bottom:.8rem;
+      display:flex;
+      flex-direction:column;
+      gap:.3rem;
+    }
+    .sidebar-sublink {
+      text-decoration:none;
+      font-size:.7rem;
+      line-height:1.2;
+      border-radius:8px;
+      color:#94a3b8;
+      padding:.4rem .5rem;
+      border:1px solid rgba(255,255,255,0);
+      background:rgba(255,255,255,0);
+      transition:all .15s ease;
+    }
+    .sidebar-sublink:hover {
+      background:rgba(255,255,255,.07);
+      border-color:rgba(255,255,255,.18);
+      color:#fff;
+    }
+    .sidebar-sublink.active {
+      background:radial-gradient(circle at 0% 0%, rgba(16,185,129,.18) 0%, rgba(0,0,0,0) 70%);
+      border-color:rgba(16,185,129,.5);
+      color:#6ee7b7;
+      box-shadow:0 16px 32px rgba(16,185,129,.4);
+    }
+    .sidebar-footer {
+      border-top:1px solid rgba(255,255,255,.08);
+      padding-top:.75rem;
+      margin-top:1rem;
+      font-size:.7rem;
+      color:#64748b;
+      line-height:1.4;
+    }
+    .sidebar-footer .timestamp {
+      color:#94a3b8;
+      font-weight:500;
+    }
+
+    .section-header-line {
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      flex-wrap:wrap;
+      margin-bottom:1rem;
+    }
+
+    .mini-form-row {
+      display:flex;
+      flex-wrap:wrap;
+      gap:.5rem 1rem;
+      font-size:.8rem;
+    }
+    .mini-form-row .form-control,
+    .mini-form-row .form-select {
+      background-color:#1e2537;
+      border:1px solid rgba(255,255,255,.2);
+      color:#fff;
+      font-size:.8rem;
+      padding:.4rem .5rem;
+      line-height:1.2;
+      min-width:80px;
+    }
+    .mini-form-row label {
+      font-size:.7rem;
+      color:#9ca3af;
+      margin-bottom:.25rem;
+    }
+    .btn-compact {
+      font-size:.7rem;
+      line-height:1.1;
+      padding:.4rem .6rem;
+      border-radius:.5rem;
+    }
+    .btn-save {
+      background:#1e40af;
+      border:1px solid rgba(255,255,255,.4);
+      color:#fff;
+    }
+    .btn-save:hover {
+      background:#1e3a8a;
+      color:#fff;
+    }
+    .btn-paid {
+      background:#065f46;
+      border:1px solid rgba(255,255,255,.4);
+      color:#fff;
+    }
+    .btn-paid:hover {
+      background:#064e3b;
+      color:#fff;
+    }
+
+  </style>
+</head>
+<body class="bg-dash">
+
+<div class="dashboard">
+  <section class="content">
+
+    <!-- Top bar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-start mb-4">
+      <div class="d-flex flex-column">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <button class="btn btn-outline-light btn-sm"
+                  style="border-color:rgba(255,255,255,.4);"
+                  onclick="openSidebar()">
+            ☰ Menu
+          </button>
+
+          <h1 class="h3 text-white mb-0">{{ t('finance_overview') }}</h1>
+        </div>
+
+        <div class="text-secondary small">
+          Track cost / bills / maintenance / payroll
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="subtle-label">{{ t('lang_label') }}:</div>
+
+        <select class="form-select form-select-sm bg-dark text-white border-secondary"
+                style="width:auto;min-width:90px;"
+                onchange="window.location='?lang='+this.value;">
+          <option value="en" {% if lang=='en' %}selected{% endif %}>EN</option>
+          <option value="tr" {% if lang=='tr' %}selected{% endif %}>TR</option>
+        </select>
+
+        <span class="badge bg-primary bg-opacity-25 text-white border border-primary border-opacity-50 rounded-pill"
+              style="font-size:.7rem;">
+          {{ t('updated') }}: {{ now.strftime('%Y-%m-%d %H:%M') }}
+        </span>
+      </div>
+    </div>
+
+    <!-- flash messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mb-3">
+        {% for category, msg in messages %}
+          <div class="alert alert-{{ category }} py-2 px-3 mb-2">{{ msg }}</div>
+        {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="row g-4">
+
+      <!-- Factory Expenses -->
+      <div class="col-lg-6 d-flex flex-column">
+        <div class="card-dark p-3 flex-grow-1">
+          <div class="section-header-line">
+            <div>
+              <div class="h6 text-white mb-1">{{ t('factory_expenses') }}</div>
+              <div class="text-secondary small">
+                Fuel / packaging / transport / misc
+              </div>
+            </div>
+          </div>
+
+          <form class="mini-form-row mb-3" method="post" action="{{ url_for('finance_add_expense') }}">
+            <div>
+              <label>{{ t('expense_category') }}</label>
+              <input class="form-control" name="category" placeholder="Fuel / Transport">
+            </div>
+            <div>
+              <label>{{ t('expense_description') }}</label>
+              <input class="form-control" name="description" placeholder="Diesel for truck">
+            </div>
+            <div style="max-width:90px;">
+              <label>{{ t('expense_amount') }}</label>
+              <input class="form-control" name="amount" type="number" step="0.01" value="0">
+            </div>
+            <div style="max-width:120px;">
+              <label>{{ t('expense_date') }}</label>
+              <input class="form-control" name="spent_date" type="date" value="{{ now.strftime('%Y-%m-%d') }}">
+            </div>
+            <div>
+              <label>{{ t('expense_note') }}</label>
+              <input class="form-control" name="note" placeholder="cash / card / etc">
+            </div>
+            <div class="d-flex align-items-end">
+              <button class="btn btn-save btn-sm btn-compact">{{ t('add_row') }}</button>
+            </div>
+          </form>
+
+          <div class="table-responsive" style="max-height:260px; overflow:auto;">
+            <table class="table table-mini mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th>{{ t('expense_date') }}</th>
+                  <th>{{ t('expense_category') }}</th>
+                  <th>{{ t('expense_description') }}</th>
+                  <th class="text-end">{{ t('expense_amount') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for e in expenses %}
+                <tr>
+                  <td class="text-white">
+                    {{ e.spent_date.strftime('%Y-%m-%d') if e.spent_date else '-' }}
+                  </td>
+                  <td class="text-white">{{ e.category }}</td>
+                  <td class="text-white-50">
+                    {{ e.description or '—' }}
+                    {% if e.note %}
+                      <div class="text-secondary small">{{ e.note }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="text-end text-white">
+                    {{ "%.2f"|format(e.amount or 0) }}
+                  </td>
+                </tr>
+                {% endfor %}
+                {% if expenses|length == 0 %}
+                <tr>
+                  <td colspan="4" class="text-center text-white-50 py-4">
+                    No expenses yet.
+                  </td>
+                </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bills -->
+      <div class="col-lg-6 d-flex flex-column">
+        <div class="card-dark p-3 flex-grow-1">
+          <div class="section-header-line">
+            <div>
+              <div class="h6 text-white mb-1">{{ t('bills') }}</div>
+              <div class="text-secondary small">
+                Utilities / suppliers / invoices
+              </div>
+            </div>
+          </div>
+
+          <form class="mini-form-row mb-3" method="post" action="{{ url_for('finance_add_bill') }}">
+            <div>
+              <label>{{ t('bill_vendor') }}</label>
+              <input class="form-control" name="vendor" placeholder="Electricity Co">
+            </div>
+            <div>
+              <label>{{ t('bill_desc') }}</label>
+              <input class="form-control" name="description" placeholder="September power bill">
+            </div>
+            <div style="max-width:90px;">
+              <label>{{ t('bill_amount') }}</label>
+              <input class="form-control" name="amount_due" type="number" step="0.01" value="0">
+            </div>
+            <div style="max-width:120px;">
+              <label>{{ t('bill_due') }}</label>
+              <input class="form-control" name="due_date" type="date">
+            </div>
+            <div class="d-flex align-items-end">
+              <button class="btn btn-save btn-sm btn-compact">{{ t('add_row') }}</button>
+            </div>
+          </form>
+
+          <div class="table-responsive" style="max-height:260px; overflow:auto;">
+            <table class="table table-mini mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th>{{ t('bill_vendor') }}</th>
+                  <th>{{ t('bill_desc') }}</th>
+                  <th>{{ t('bill_due') }}</th>
+                  <th>{{ t('bill_paid') }}</th>
+                  <th class="text-end">{{ t('bill_amount') }}</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for b in bills %}
+                <tr>
+                  <td class="text-white">{{ b.vendor }}</td>
+                  <td class="text-white-50">{{ b.description or '—' }}</td>
+                  <td class="text-white">
+                    {% if b.due_date %}
+                      {{ b.due_date.strftime('%Y-%m-%d') }}
+                    {% else %}
+                      <span class="text-white-50">-</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if b.is_paid %}
+                      <span class="status-badge status-paid">{{ t('paid') }}</span>
+                    {% else %}
+                      <span class="status-badge status-pending">{{ t('pending') }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end text-white">
+                    {{ "%.2f"|format(b.amount_due or 0) }}
+                  </td>
+                  <td class="text-end">
+                    {% if not b.is_paid %}
+                      <form method="post" action="{{ url_for('finance_mark_bill_paid', bill_id=b.id) }}">
+                        <button class="btn btn-paid btn-sm btn-compact">{{ t('mark_paid') }}</button>
+                      </form>
+                    {% else %}
+                      <span class="text-white-50 small">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+                {% if bills|length == 0 %}
+                <tr>
+                  <td colspan="6" class="text-center text-white-50 py-4">
+                    No bills yet.
+                  </td>
+                </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Maintenance -->
+      <div class="col-lg-6 d-flex flex-column">
+        <div class="card-dark p-3 flex-grow-1">
+          <div class="section-header-line">
+            <div>
+              <div class="h6 text-white mb-1">{{ t('maintenance') }}</div>
+              <div class="text-secondary small">
+                Equipment repair / service
+              </div>
+            </div>
+          </div>
+
+          <form class="mini-form-row mb-3" method="post" action="{{ url_for('finance_add_maintenance') }}">
+            <div>
+              <label>{{ t('maint_asset') }}</label>
+              <input class="form-control" name="asset_name" placeholder="Cold Room #2">
+            </div>
+            <div>
+              <label>{{ t('maint_issue') }}</label>
+              <input class="form-control" name="issue_desc" placeholder="Compressor fix">
+            </div>
+            <div style="max-width:90px;">
+              <label>{{ t('maint_amount') }}</label>
+              <input class="form-control" name="amount" type="number" step="0.01">
+            </div>
+            <div style="max-width:120px;">
+              <label>{{ t('maint_date') }}</label>
+              <input class="form-control" name="maintenance_date" type="date" value="{{ now.strftime('%Y-%m-%d') }}">
+            </div>
+            <div style="max-width:120px;">
+              <label>{{ t('maint_status') }}</label>
+              <select class="form-select" name="status">
+                <option value="Done">Done</option>
+                <option value="Pending">Pending</option>
+              </select>
+            </div>
+            <div class="d-flex align-items-end">
+              <button class="btn btn-save btn-sm btn-compact">{{ t('add_row') }}</button>
+            </div>
+          </form>
+
+          <div class="table-responsive" style="max-height:260px; overflow:auto;">
+            <table class="table table-mini mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th>{{ t('maint_date') }}</th>
+                  <th>{{ t('maint_asset') }}</th>
+                  <th>{{ t('maint_issue') }}</th>
+                  <th>{{ t('maint_status') }}</th>
+                  <th class="text-end">{{ t('maint_amount') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for m in maints %}
+                <tr>
+                  <td class="text-white">
+                    {{ m.maintenance_date.strftime('%Y-%m-%d') if m.maintenance_date else '-' }}
+                  </td>
+                  <td class="text-white">{{ m.asset_name }}</td>
+                  <td class="text-white-50">
+                    {{ m.issue_desc or '—' }}
+                  </td>
+                  <td>
+                    {% if m.status == 'Done' %}
+                      <span class="status-badge status-paid">Done</span>
+                    {% else %}
+                      <span class="status-badge status-pending">Pending</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end text-white">
+                    {% if m.amount %}
+                      {{ "%.2f"|format(m.amount) }}
+                    {% else %}
+                      <span class="text-white-50">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+                {% if maints|length == 0 %}
+                <tr>
+                  <td colspan="5" class="text-center text-white-50 py-4">
+                    No maintenance records.
+                  </td>
+                </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Payroll -->
+      <div class="col-lg-6 d-flex flex-column">
+        <div class="card-dark p-3 flex-grow-1">
+          <div class="section-header-line">
+            <div>
+              <div class="h6 text-white mb-1">{{ t('payroll') }}</div>
+              <div class="text-secondary small">
+                Salaries / wages per month
+              </div>
+            </div>
+          </div>
+
+          <form class="mini-form-row mb-3" method="post" action="{{ url_for('finance_add_payroll') }}">
+            <div style="min-width:140px;">
+              <label>{{ t('payroll_employee') }}</label>
+              <select class="form-select" name="employee_id">
+                {% for emp in employees %}
+                <option value="{{ emp.id }}">
+                  {{ emp.first_name }} {{ emp.last_name }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div style="max-width:110px;">
+              <label>{{ t('payroll_month') }}</label>
+              <input class="form-control" name="period_month"
+                     placeholder="2025-10"
+                     value="{{ now.strftime('%Y-%m') }}">
+            </div>
+
+            <div style="max-width:90px;">
+              <label>{{ t('payroll_gross') }}</label>
+              <input class="form-control" name="gross_amount" type="number" step="0.01">
+            </div>
+
+            <div style="max-width:90px;">
+              <label>{{ t('payroll_net') }}</label>
+              <input class="form-control" name="net_amount" type="number" step="0.01">
+            </div>
+
+            <div style="max-width:120px;">
+              <label>{{ t('payroll_paid_date') }}</label>
+              <input class="form-control" name="paid_date" type="date" value="{{ now.strftime('%Y-%m-%d') }}">
+            </div>
+
+            <div class="d-flex align-items-end">
+              <button class="btn btn-save btn-sm btn-compact">{{ t('add_row') }}</button>
+            </div>
+          </form>
+
+          <div class="table-responsive" style="max-height:260px; overflow:auto;">
+            <table class="table table-mini mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th>{{ t('payroll_employee') }}</th>
+                  <th>{{ t('payroll_month') }}</th>
+                  <th class="text-end">{{ t('payroll_gross') }}</th>
+                  <th class="text-end">{{ t('payroll_net') }}</th>
+                  <th>{{ t('payroll_paid_date') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for pr, emp in payroll_rows %}
+                <tr>
+                  <td class="text-white">
+                    {{ emp.first_name }} {{ emp.last_name }}
+                    <div class="text-white-50 small">{{ emp.department }}</div>
+                  </td>
+                  <td class="text-white">{{ pr.period_month }}</td>
+                  <td class="text-end text-white">
+                    {{ "%.2f"|format(pr.gross_amount or 0) }}
+                  </td>
+                  <td class="text-end text-white">
+                    {{ "%.2f"|format(pr.net_amount or 0) }}
+                  </td>
+                  <td class="text-white">
+                    {% if pr.paid_date %}
+                      {{ pr.paid_date.strftime('%Y-%m-%d') }}
+                    {% else %}
+                      <span class="text-white-50">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+
+                {% if payroll_rows|length == 0 %}
+                <tr>
+                  <td colspan="5" class="text-center text-white-50 py-4">
+                    No payroll records.
+                  </td>
+                </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /row -->
+
+  </section>
+</div>
+
+<!-- Off-canvas Sidebar -->
+<div id="sidebarOverlay" class="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<aside id="sidebarPanel" class="sidebar-offcanvas">
+  <div class="sidebar-header-row">
+    <div class="sidebar-brand-block">
+      <div class="sidebar-logo-bubble">💊</div>
+      <div class="sidebar-brand-texts">
+        <div class="sidebar-brand-name">{{ t('brand_name') }}</div>
+        <div class="sidebar-brand-sub">internal dashboard</div>
+      </div>
+    </div>
+
+    <button class="sidebar-close-btn" onclick="closeSidebar()">✕</button>
+  </div>
+
+  <div class="sidebar-nav-scroll">
+
+    <!-- GENERAL -->
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">
+        <span>General</span>
+      </div>
+
+      <a href="{{ url_for('home') }}"
+         class="sidebar-link-row {% if nav_active=='home' %}active{% endif %}">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">🏠</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title">{{ t('home') }}</div>
+            <div class="sidebar-link-desc">Overview & KPIs</div>
+          </div>
+        </div>
+      </a>
+
+      <a href="{{ url_for('personnel') }}"
+         class="sidebar-link-row {% if nav_active=='personnel' and sub_active != 'dispatch' %}active{% endif %}">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">👤</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title">{{ t('personnel') }}</div>
+            <div class="sidebar-link-desc">
+              {{ employees|length if employees is defined else '' }} staff
+            </div>
+          </div>
+        </div>
+      </a>
+
+      <a href="{{ url_for('support') }}"
+         class="sidebar-link-row {% if nav_active=='support' %}active{% endif %}">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">💬</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title">{{ t('support') }}</div>
+            <div class="sidebar-link-desc">Help & assistance</div>
+          </div>
+        </div>
+      </a>
+
+      <a href="{{ url_for('finance') }}"
+         class="sidebar-link-row {% if nav_active=='finance' %}active{% endif %}">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">💸</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title">{{ t('finance') }}</div>
+            <div class="sidebar-link-desc">Gross / margin</div>
+          </div>
+        </div>
+      </a>
+
+      <a href="https://www.pharmamondialcy.com/"
+         target="_blank"
+         rel="noopener noreferrer"
+         class="sidebar-link-row">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">🌐</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title">{{ t('contact') }}</div>
+            <div class="sidebar-link-desc">Company site</div>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <!-- PERSONNEL -->
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">
+        <span>{{ t('personnel') }}</span>
+      </div>
+
+      <div class="sidebar-link-row {% if nav_active=='personnel' %}active{% endif %}">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">📋</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title">{{ t('personnel') }}</div>
+            <div class="sidebar-link-desc">Staff & dispatch ops</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-sub-block">
+        <a class="sidebar-sublink {% if sub_active=='dispatch' %}active{% endif %}"
+           href="{{ url_for('dispatch_console') }}">
+          Dispatch Console
+        </a>
+      </div>
+    </div>
+
+    <!-- INVENTORY -->
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">
+        <span>{{ t('inventory') }}</span>
+      </div>
+
+      <div class="sidebar-link-row {% if nav_active=='inventory' %}active{% endif %}">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">📦</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title">{{ t('inventory') }}</div>
+            <div class="sidebar-link-desc">Products, stock, reports</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-sub-block">
+        <a class="sidebar-sublink {% if sub_active=='products' %}active{% endif %}"
+           href="{{ url_for('inventory_products') }}">
+          Products
+        </a>
+        <a class="sidebar-sublink {% if sub_active=='stock' %}active{% endif %}"
+           href="{{ url_for('inventory_stock') }}">
+          In Stock
+        </a>
+        <a class="sidebar-sublink {% if sub_active=='reports' %}active{% endif %}"
+           href="{{ url_for('inventory_reports') }}">
+          Reports
+        </a>
+      </div>
+    </div>
+
+    <!-- LOGOUT -->
+    <div class="sidebar-section">
+      <a href="{{ url_for('logout') }}"
+         class="sidebar-link-row">
+        <div class="sidebar-link-main">
+          <div class="sidebar-icon-circle">🚪</div>
+          <div class="sidebar-link-texts">
+            <div class="sidebar-link-title text-danger">Log out</div>
+            <div class="sidebar-link-desc">Sign out</div>
+          </div>
+        </div>
+        <div class="sidebar-link-pill">→</div>
+      </a>
+    </div>
+
+  </div>
+
+  <div class="sidebar-footer">
+    <div>{{ t('last_update') }}</div>
+    <div class="timestamp">{{ now.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+  </div>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function openSidebar() {
+  document.getElementById('sidebarPanel').classList.add('show');
+  document.getElementById('sidebarOverlay').classList.add('show');
+}
+function closeSidebar() {
+  document.getElementById('sidebarPanel').classList.remove('show');
+  document.getElementById('sidebarOverlay').classList.remove('show');
+}
+</script>
+
+</body>
+</html>

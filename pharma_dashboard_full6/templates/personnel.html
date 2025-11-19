@@ -1,0 +1,359 @@
+{% extends "base_dashboard.html" %}
+
+{# --------- meta/title برای <title> و هدر بالای صفحه --------- #}
+{% block page_title %}{{ t('personnel_heading') }}{% endblock %}
+
+{% block page_header_title %}
+  {{ t('personnel_heading') }}
+{% endblock %}
+
+{% block page_header_sub %}
+  {{ t('employees') }}: {{ employees|length }}
+{% endblock %}
+
+{# اگه بخوای سمت راست هدر چیزی خاص نشون بدی (غیر از سوییچر زبان دیفالت)،
+   می‌تونیم block page_header_right رو override کنیم. الان لازم نیست. #}
+
+
+{# --------- استایل اختصاصی این صفحه --------- #}
+{% block extra_head %}
+<style>
+  .card-dark {
+    background:#121a29;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:16px;
+    color:#fff;
+  }
+  .card-dark .card-header {
+    border-bottom:1px solid rgba(255,255,255,.12);
+    background:transparent;
+    color:#fff;
+  }
+
+  .card-dark .form-control,
+  .card-dark .form-select {
+    background:rgba(255,255,255,.9);
+    border:none;
+    color:#111;
+  }
+
+  .table-emp {
+    --bs-table-bg: transparent;
+    --bs-table-color: #fff;
+    --bs-table-border-color: rgba(255,255,255,.18);
+    font-size: .8rem;
+  }
+  .table-emp thead tr {
+    background-color:#1b2435;
+  }
+  .table-emp thead th {
+    color:#fff;
+    border-bottom:1px solid rgba(255,255,255,.3) !important;
+    vertical-align:middle;
+    font-weight:600;
+    white-space:nowrap;
+  }
+  .table-emp tbody td {
+    border-top:1px solid rgba(255,255,255,.18);
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+
+  .dept-badge {
+    background:rgba(59,130,246,.15);
+    border:1px solid rgba(59,130,246,.4);
+    color:#93c5fd;
+    font-size:.7rem;
+    font-weight:500;
+    display:inline-block;
+    border-radius:.5rem;
+    padding:.35rem .5rem;
+  }
+
+  .modal-content.bg-dark {
+    background-color:#0f1828 !important;
+    border:1px solid rgba(255,255,255,.15);
+    color:#fff;
+    border-radius:16px;
+  }
+  .modal-content.bg-dark .form-control {
+    background:rgba(255,255,255,.9);
+    color:#111;
+    border:none;
+  }
+  .btn-close-white { filter: invert(1); }
+
+  .btn-outline-light.btn-sm {
+    border-color:rgba(255,255,255,.4);
+    color:#fff;
+  }
+  .btn-outline-light.btn-sm:hover {
+    background:rgba(255,255,255,.1);
+  }
+  .btn-outline-danger.btn-sm {
+    border-color:rgba(239,68,68,.6);
+    color:#f87171;
+  }
+  .btn-outline-danger.btn-sm:hover {
+    background:rgba(239,68,68,.1);
+  }
+</style>
+{% endblock %}
+
+
+{# --------- کانتنت اصلی صفحه --------- #}
+{% block content %}
+
+  <!-- flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mb-3">
+      {% for category, msg in messages %}
+        <div class="alert alert-{{ category }} py-2 px-3 mb-2">{{ msg }}</div>
+      {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="row g-4 mb-4">
+    <!-- add employee -->
+    <div class="col-md-6">
+      <div class="card-dark p-3 h-100">
+        <div class="card-header p-0 mb-3 border-0">
+          <h2 class="h5 text-white mb-1">{{ t('add_employee') }}</h2>
+          <div class="text-secondary small">
+            {{ t('first_name') }}, {{ t('last_name') }}, {{ t('department') }} required
+          </div>
+        </div>
+
+        <form action="{{ url_for('add_employee') }}" method="post" class="row g-2">
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('first_name') }}</label>
+            <input class="form-control form-control-sm" name="first_name" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('last_name') }}</label>
+            <input class="form-control form-control-sm" name="last_name" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label text-white mb-1">{{ t('department') }}</label>
+            <input class="form-control form-control-sm" name="department" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label text-white mb-1">{{ t('salary_label') }}</label>
+            <input class="form-control form-control-sm" name="salary" type="number" step="0.01">
+          </div>
+          <div class="col-4">
+            <label class="form-label text-white mb-1">{{ t('age_label') }}</label>
+            <input class="form-control form-control-sm" name="age" type="number">
+          </div>
+          <div class="col-4">
+            <label class="form-label text-white mb-1">{{ t('address_label') }}</label>
+            <input class="form-control form-control-sm" name="address">
+          </div>
+          <div class="col-12 text-end">
+            <button class="btn btn-primary btn-sm">{{ t('save') }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- import employees -->
+    <div class="col-md-6">
+      <div class="card-dark p-3 h-100">
+        <div class="card-header p-0 mb-3 border-0">
+          <h2 class="h5 text-white mb-1">{{ t('upload_excel') }}</h2>
+          <div class="text-secondary small">
+            Columns: first_name,last_name,department,(salary),(age),(address)
+          </div>
+        </div>
+
+        <form action="{{ url_for('import_employees') }}"
+              method="post"
+              enctype="multipart/form-data"
+              class="vstack gap-3">
+          <div>
+            <input class="form-control form-control-sm bg-light text-dark"
+                   type="file"
+                   name="file"
+                   accept=".xlsx,.csv"
+                   required>
+          </div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <a class="btn btn-outline-light btn-sm"
+               style="border-color:rgba(255,255,255,.4);"
+               href="{{ url_for('download_template') }}">
+              {{ t('download_template') }}
+            </a>
+            <button class="btn btn-success btn-sm" type="submit">
+              Import
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div><!-- /row -->
+
+  <!-- employee table -->
+  <div class="card-dark p-3">
+    <div class="d-flex justify-content-between flex-wrap align-items-center mb-3">
+      <h2 class="h5 text-white mb-0">{{ t('employees') }}</h2>
+      <div class="text-secondary small">
+        {{ employees|length }} total
+      </div>
+    </div>
+
+    <div class="table-responsive" style="max-height:360px; overflow:auto;">
+      <table class="table table-emp table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>{{ t('first_name') }} / {{ t('last_name') }}</th>
+            <th>{{ t('department') }}</th>
+            <th class="text-end">{{ t('salary_label') }}</th>
+            <th class="text-end">{{ t('age_label') }}</th>
+            <th>{{ t('address_label') }}</th>
+            <th class="text-end">{{ t('actions') }}</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for emp in employees %}
+          <tr>
+            <td class="text-white-50">{{ emp.id }}</td>
+            <td class="text-white">
+              <div class="fw-semibold">{{ emp.first_name }} {{ emp.last_name }}</div>
+              <div class="text-white-50 small">
+                {{ emp.created_at.strftime('%Y-%m-%d') if emp.created_at else '' }}
+              </div>
+            </td>
+            <td>
+              {% if emp.department %}
+                <span class="dept-badge">{{ emp.department }}</span>
+              {% else %}
+                <span class="text-white-50">-</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if emp.salary is not none %}
+                ${{ "{:,.2f}".format(emp.salary) }}
+              {% else %}
+                <span class="text-white-50">-</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if emp.age is not none %}
+                {{ emp.age }}
+              {% else %}
+                <span class="text-white-50">-</span>
+              {% endif %}
+            </td>
+            <td style="max-width:160px;">
+              {% if emp.address %}
+                <div class="text-truncate" style="max-width:160px;">{{ emp.address }}</div>
+              {% else %}
+                <span class="text-white-50">-</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-light"
+                      style="border-color:rgba(255,255,255,.4);"
+                      data-bs-toggle="modal"
+                      data-bs-target="#editEmployeeModal-{{ emp.id }}">
+                Edit
+              </button>
+
+              <form action="{{ url_for('delete_employee', emp_id=emp.id) }}"
+                    method="post"
+                    style="display:inline-block;"
+                    onsubmit="return confirm('Delete this record?');">
+                <button class="btn btn-sm btn-outline-danger"
+                        style="border-color:rgba(239,68,68,.6);color:#f87171;">
+                  Delete
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+
+      </table>
+    </div>
+  </div>
+
+  <!-- edit modals -->
+  {% for emp in employees %}
+  <div class="modal fade" id="editEmployeeModal-{{ emp.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content bg-dark text-white">
+        <form action="{{ url_for('update_employee', emp_id=emp.id) }}" method="post">
+
+          <div class="modal-header">
+            <h5 class="modal-title text-white">Edit Employee #{{ emp.id }}</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">{{ t('first_name') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark"
+                       name="first_name"
+                       value="{{ emp.first_name }}"
+                       required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">{{ t('last_name') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark"
+                       name="last_name"
+                       value="{{ emp.last_name }}"
+                       required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-white mb-1">{{ t('department') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark"
+                       name="department"
+                       value="{{ emp.department }}"
+                       required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-white mb-1">{{ t('salary_label') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark"
+                       name="salary"
+                       type="number"
+                       step="0.01"
+                       value="{% if emp.salary is not none %}{{ emp.salary }}{% endif %}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-white mb-1">{{ t('age_label') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark"
+                       name="age"
+                       type="number"
+                       value="{% if emp.age is not none %}{{ emp.age }}{% endif %}">
+              </div>
+              <div class="col-md-12">
+                <label class="form-label text-white mb-1">{{ t('address_label') }}</label>
+                <input class="form-control form-control-sm bg-light text-dark"
+                       name="address"
+                       value="{% if emp.address %}{{ emp.address }}{% endif %}">
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal" type="button">Cancel</button>
+            <button class="btn btn-primary btn-sm" type="submit">{{ t('save') }}</button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+{% endblock %}
+
+
+{# این صفحه js خاص اضافه‌ای لازم نداره بجز همون bootstrap که از base میاد.
+   ولی برای هماهنگی ساختار، بلاک extra_js رو خالی تعریف می‌کنیم. #}
+{% block extra_js %}{% endblock %}

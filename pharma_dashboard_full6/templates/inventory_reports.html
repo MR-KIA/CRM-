@@ -1,0 +1,346 @@
+{% extends "base_dashboard.html" %}
+
+{# ---------- صفحه: Inventory / Reports ---------- #}
+
+{% block page_title %}
+  {{ t('inventory_heading') }} – {{ t('reports_title') }}
+{% endblock %}
+
+{% block page_header_title %}
+  {{ t('inventory_heading') }} – {{ t('reports_title') }}
+{% endblock %}
+
+{% block page_header_sub %}
+  {{ t('reports_subtitle') }}
+{% endblock %}
+
+
+{% block extra_head %}
+<style>
+  /* KPI cards */
+  .stat-card {
+    background: radial-gradient(circle at 20% 20%, rgba(59,130,246,.15) 0%, rgba(0,0,0,0) 60%);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 16px;
+    padding: 1rem 1.25rem;
+    color: #fff;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .stat-label {
+    font-size: .8rem;
+    color: #9ca3af;
+    font-weight: 500;
+    text-transform: uppercase;
+  }
+
+  .stat-value {
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: #fff;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+
+  .stat-hint {
+    font-size: .8rem;
+    font-weight: 500;
+    color: #9ca3af;
+  }
+
+  /* dark cards */
+  .card-dark {
+    background:#121a29;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:16px;
+    color:#fff;
+  }
+  .card-dark .card-header {
+    border-bottom:1px solid rgba(255,255,255,.12);
+    background:transparent;
+    color:#fff;
+  }
+  .card-dark .form-control,
+  .card-dark .form-select {
+    background:rgba(255,255,255,.9);
+    border:none;
+    color:#111;
+  }
+
+  /* tables */
+  .table-report {
+    --bs-table-bg: transparent;
+    --bs-table-color: #fff;
+    --bs-table-border-color: rgba(255,255,255,.18);
+    font-size: .8rem;
+  }
+  .table-report thead tr {
+    background-color: #1b2435;
+  }
+  .table-report thead th {
+    border-bottom: 1px solid rgba(255,255,255,.3) !important;
+    color:#fff;
+    font-weight:600;
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+  .table-report tbody td {
+    border-top: 1px solid rgba(255,255,255,.18);
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+
+  .buyer-pill {
+    display:inline-block;
+    border-radius:.5rem;
+    background:rgba(59,130,246,.15);
+    border:1px solid rgba(59,130,246,.4);
+    color:#93c5fd;
+    font-size:.7rem;
+    font-weight:500;
+    padding:.3rem .5rem;
+  }
+</style>
+{% endblock %}
+
+
+{% block content %}
+
+  <!-- flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mb-3">
+      {% for category, msg in messages %}
+        <div class="alert alert-{{ category }} py-2 px-3 mb-2">{{ msg }}</div>
+      {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- FILTER DATE RANGE -->
+  <div class="card-dark p-3 mb-4">
+    <div class="card-header p-0 mb-3 border-0">
+      <h2 class="h5 text-white mb-1">{{ t('filter_range') }}</h2>
+      <div class="text-secondary small">
+        {{ t('filter_hint') }}
+      </div>
+    </div>
+
+    <form method="get"
+          action="{{ url_for('inventory_reports') }}"
+          class="row g-3 align-items-end">
+
+      <div class="col-sm-4 col-md-3 col-lg-2">
+        <label class="form-label text-white mb-1">{{ t('start_date') }}</label>
+        <input type="date"
+               class="form-control form-control-sm bg-light text-dark"
+               name="start_date"
+               value="{{ start_date }}">
+      </div>
+
+      <div class="col-sm-4 col-md-3 col-lg-2">
+        <label class="form-label text-white mb-1">{{ t('end_date') }}</label>
+        <input type="date"
+               class="form-control form-control-sm bg-light text-dark"
+               name="end_date"
+               value="{{ end_date }}">
+      </div>
+
+      <div class="col-sm-4 col-md-3 col-lg-2">
+        <button class="btn btn-primary btn-sm w-100">
+          {{ t('apply') }}
+        </button>
+      </div>
+
+      <div class="col-md-4 col-lg-6 text-end">
+        <div class="text-secondary small">
+          {{ t('showing_range') }} {{ start_date }} → {{ end_date }}
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- KPI SUMMARY ROW -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('units_sold') }}</div>
+        <div class="stat-value">
+          {{ "{:,.0f}".format(summary.total_units_sold) }}
+        </div>
+        <div class="stat-hint">
+          {{ t('units_col') }}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('sales_value_usd') }}</div>
+        <div class="stat-value">
+          ${{ "{:,.2f}".format(summary.total_value_sold) }}
+        </div>
+        <div class="stat-hint">
+          {{ t('est_value') }}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('unique_buyers_label') }}</div>
+        <div class="stat-value">
+          {{ summary.unique_buyers }}
+        </div>
+        <div class="stat-hint">
+          {{ t('unique_buyers_label') }}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-3">
+      <div class="stat-card">
+        <div class="stat-label">{{ t('top_buyer_label') }}</div>
+        <div class="stat-value" style="font-size:1rem;line-height:1.3;">
+          {% if summary.top_buyer_name %}
+            {{ summary.top_buyer_name }}
+          {% else %}
+            <span class="text-secondary">N/A</span>
+          {% endif %}
+        </div>
+        <div class="stat-hint">
+          {{ t('highest_spend') }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW: Top Buyers / Top Products -->
+  <div class="row g-4 mb-5">
+
+    <!-- TOP BUYERS -->
+    <div class="col-lg-6">
+      <div class="card-dark p-3 h-100">
+
+        <div class="card-header p-0 mb-3 border-0 d-flex justify-content-between align-items-start flex-wrap">
+          <div>
+            <h2 class="h6 text-white mb-1">{{ t('top_buyers') }}</h2>
+            <div class="text-secondary small">
+              {{ t('biggest_customers') }}
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height:320px; overflow:auto;">
+          <table class="table table-report table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="min-width:150px;">{{ t('buyer') }}</th>
+                <th class="text-end" style="min-width:80px;">{{ t('units_col') }}</th>
+                <th class="text-end" style="min-width:100px;">{{ t('est_value') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for buyer_name, stats in top_buyers %}
+              <tr>
+                <td class="text-white">
+                  <div class="fw-semibold">
+                    {% if buyer_name %}
+                      {{ buyer_name }}
+                    {% else %}
+                      <span class="text-white-50">{{ t('unknown_buyer') }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="buyer-pill mt-1">
+                    {{ stats.qty }} {{ t('units_col') }}
+                  </div>
+                </td>
+
+                <td class="text-end">
+                  {{ "{:,.0f}".format(stats.qty) }}
+                </td>
+
+                <td class="text-end">
+                  ${{ "{:,.2f}".format(stats.value) }}
+                </td>
+              </tr>
+              {% endfor %}
+
+              {% if top_buyers|length == 0 %}
+              <tr>
+                <td colspan="3" class="text-center text-white-50 py-4">
+                  {{ t('no_sales_period') }}
+                </td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- TOP PRODUCTS -->
+    <div class="col-lg-6">
+      <div class="card-dark p-3 h-100">
+        <div class="card-header p-0 mb-3 border-0 d-flex justify-content-between align-items-start flex-wrap">
+          <div>
+            <h2 class="h6 text-white mb-1">{{ t('top_products') }}</h2>
+            <div class="text-secondary small">
+              {{ t('fast_movers') }}
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height:320px; overflow:auto;">
+          <table class="table table-report table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="min-width:150px;">{{ t('product_sku_col') }}</th>
+                <th class="text-end" style="min-width:80px;">{{ t('units_sold_col') }}</th>
+                <th class="text-end" style="min-width:100px;">{{ t('est_value') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for pid, stats in top_products %}
+              <tr>
+                <td class="text-white">
+                  <div class="fw-semibold">{{ stats.name }}</div>
+                  <div class="text-white-50 small">{{ stats.sku }}</div>
+                </td>
+
+                <td class="text-end">
+                  {{ "{:,.0f}".format(stats.qty) }}
+                </td>
+
+                <td class="text-end">
+                  ${{ "{:,.2f}".format(stats.value) }}
+                </td>
+              </tr>
+              {% endfor %}
+
+              {% if top_products|length == 0 %}
+              <tr>
+                <td colspan="3" class="text-center text-white-50 py-4">
+                  {{ t('no_movement_period') }}
+                </td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /row -->
+
+{% endblock %}
+
+
+{% block extra_js %}
+{# الان اسکریپت خاصی لازم نیست، همه چیز استاتیکه. #}
+{% endblock %}

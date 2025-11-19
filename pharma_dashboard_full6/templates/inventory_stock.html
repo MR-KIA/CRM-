@@ -1,0 +1,332 @@
+{% extends "base_dashboard.html" %}
+
+{# ---------- صفحه: Inventory / Stock ---------- #}
+
+{% block page_title %}
+  {{ t('inventory_heading') }} – {{ t('in_stock_menu') }}
+{% endblock %}
+
+{% block page_header_title %}
+  {{ t('inventory_heading') }} – {{ t('in_stock_menu') }}
+{% endblock %}
+
+{% block page_header_sub %}
+  {{ t('current_warehouse_levels') }}
+{% endblock %}
+
+{# اگه بخوای یه چیز خاص سمت راست هدر نشون بدی (غیر از سوییچر زبان دیفالت تو base) 
+   می‌تونیم page_header_right رو override کنیم. فعلاً لازم نیست. #}
+
+
+{# ---------- استایل اختصاصی این صفحه ---------- #}
+{% block extra_head %}
+<style>
+  .card-dark {
+    background:#121a29;
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:16px;
+    color:#fff;
+  }
+  .card-dark .card-header {
+    border-bottom:1px solid rgba(255,255,255,.12);
+    background:transparent;
+    color:#fff;
+  }
+  .card-dark .form-control,
+  .card-dark .form-select {
+    background:rgba(255,255,255,.9);
+    border:none;
+    color:#111;
+  }
+
+  .table-stock {
+    --bs-table-bg: transparent;
+    --bs-table-color:#fff;
+    --bs-table-border-color:rgba(255,255,255,.18);
+    font-size:.8rem;
+  }
+  .table-stock thead tr {
+    background-color:#1b2435;
+  }
+  .table-stock thead th {
+    border-bottom:1px solid rgba(255,255,255,.3) !important;
+    color:#fff;
+    font-weight:600;
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+  .table-stock tbody td {
+    border-top:1px solid rgba(255,255,255,.18);
+    vertical-align:middle;
+    white-space:nowrap;
+  }
+
+  .badge-exp-soon {
+    background:rgba(251,146,60,.15);
+    border:1px solid rgba(251,146,60,.4);
+    color:#fdba74;
+    font-size:.7rem;
+    border-radius:.5rem;
+    padding:.25rem .5rem;
+  }
+  .badge-exp-danger {
+    background:rgba(239,68,68,.15);
+    border:1px solid rgba(239,68,68,.5);
+    color:#f87171;
+    font-size:.7rem;
+    border-radius:.5rem;
+    padding:.25rem .5rem;
+  }
+  .badge-ok {
+    background:rgba(16,185,129,.15);
+    border:1px solid rgba(16,185,129,.4);
+    color:#6ee7b7;
+    font-size:.7rem;
+    border-radius:.5rem;
+    padding:.25rem .5rem;
+  }
+
+  .fulfill-col {
+    min-width:70px;
+  }
+</style>
+{% endblock %}
+
+
+{# ---------- محتوای اصلی صفحه (فرم موومنت / جدول استاک / fulfilled list) ---------- #}
+{% block content %}
+
+  <!-- flash -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mb-3">
+      {% for category, msg in messages %}
+        <div class="alert alert-{{ category }} py-2 px-3 mb-2">{{ msg }}</div>
+      {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="row g-4 mb-4">
+
+    <!-- Movement form -->
+    <div class="col-lg-4">
+      <div class="card-dark p-3 h-100">
+        <div class="card-header p-0 mb-3 border-0">
+          <h2 class="h5 text-white mb-1">{{ t('record_stock_movement') }}</h2>
+          <div class="text-secondary small">
+            {{ t('movement_hint') }}
+          </div>
+        </div>
+
+        <form action="{{ url_for('inventory_move') }}" method="post" class="row g-2">
+
+          <div class="col-12">
+            <label class="form-label text-white mb-1">{{ t('product') }}</label>
+            <select class="form-select form-select-sm" name="product_id" required>
+              {% for prod in products %}
+                <option value="{{ prod.id }}">
+                  {{ prod.name }} ({{ prod.sku }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('type') }}</label>
+            <select class="form-select form-select-sm" name="movement_type" required>
+              <option value="inbound">Inbound</option>
+              <option value="outbound">Outbound</option>
+              <option value="adjust">Adjust</option>
+            </select>
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('quantity') }}</label>
+            <input class="form-control form-control-sm" type="number" name="quantity" required>
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('location') }}</label>
+            <input class="form-control form-control-sm" name="location" placeholder="Main WH / Cold / ...">
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('batch_label') }}</label>
+            <input class="form-control form-control-sm" name="batch">
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('expiry_date') }}</label>
+            <input class="form-control form-control-sm" type="date" name="expiry_date">
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('buyer_only_outbound') }}</label>
+            <input class="form-control form-control-sm" name="buyer_name" placeholder="Clinic / Pharmacy">
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('sale_date') }}</label>
+            <input class="form-control form-control-sm" type="date" name="sale_date">
+          </div>
+
+          <div class="col-6">
+            <label class="form-label text-white mb-1">{{ t('reason_note') }}</label>
+            <input class="form-control form-control-sm" name="reason" placeholder="PO#123 / Damaged / etc.">
+          </div>
+
+          <div class="col-12 text-end">
+            <button class="btn btn-primary btn-sm">{{ t('save_movement') }}</button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+
+    <!-- Stock table -->
+    <div class="col-lg-8">
+      <div class="card-dark p-3 h-100">
+
+        <div class="d-flex justify-content-between flex-wrap align-items-center mb-3">
+          <div>
+            <h2 class="h5 text-white mb-1">{{ t('open_active_stock') }}</h2>
+            <div class="text-secondary small">{{ t('batches_not_fulfilled') }}</div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height:260px; overflow:auto;">
+          <table class="table table-stock table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>{{ t('send') }}</th>
+                <th>{{ t('product_col') }}</th>
+                <th>{{ t('sku') }}</th>
+                <th>{{ t('wh_location') }}</th>
+                <th>{{ t('batch_label') }}</th>
+                <th>{{ t('expiry_date') }}</th>
+                <th class="text-end">{{ t('qty_this_row') }}</th>
+                <th class="text-end">{{ t('total_in_wh') }}</th>
+                <th>{{ t('status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lvl, prod in active_rows %}
+              <tr>
+
+                <!-- fulfill action -->
+                <td class="fulfill-col">
+                  <form method="post"
+                        action="{{ url_for('inventory_fulfill', level_id=lvl.id) }}"
+                        onsubmit="return confirm(&quot;{{ t('confirm_fulfill') }}&quot;);">
+                    <button class="btn btn-sm btn-outline-light"
+                            style="border-color:rgba(255,255,255,.4);padding:.25rem .5rem;font-size:.7rem;line-height:1;">
+                      ✓
+                    </button>
+                  </form>
+                </td>
+
+                <td class="text-white fw-semibold">{{ prod.name }}</td>
+                <td class="text-white-50 small">{{ prod.sku }}</td>
+                <td>{{ lvl.location }}</td>
+                <td>{{ lvl.batch or '-' }}</td>
+                <td>
+                  {% if lvl.expiry_date %}
+                    {% set days_left = (lvl.expiry_date - now.date()).days %}
+                    <div class="text-white">{{ lvl.expiry_date.strftime('%Y-%m-%d') }}</div>
+                    {% if days_left <= 0 %}
+                      <span class="badge-exp-danger">{{ t('expired') }}</span>
+                    {% elif days_left < 60 %}
+                      <span class="badge-exp-soon">{{ days_left }} {{ t('days_left') }}</span>
+                    {% else %}
+                      <span class="badge-ok">{{ days_left }} {{ t('days_left') }}</span>
+                    {% endif %}
+                  {% else %}
+                    <span class="text-white-50">-</span>
+                  {% endif %}
+                </td>
+
+                <td class="text-end">
+                  {{ lvl.quantity }}
+                </td>
+
+                <td class="text-end">
+                  {{ product_totals.get(prod.id, 0) }}
+                </td>
+
+                <td>
+                  {% if lvl.is_active %}
+                    <span class="badge-ok">{{ t('active_badge') }}</span>
+                  {% else %}
+                    <span class="badge-exp-danger">{{ t('inactive_badge') }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- fulfilled list -->
+        <div class="d-flex justify-content-between flex-wrap align-items-center mt-4 mb-2">
+          <div>
+            <h2 class="h6 text-white mb-1">{{ t('fulfilled_sent') }}</h2>
+            <div class="text-secondary small">{{ t('already_shipped') }}</div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height:200px; overflow:auto;">
+          <table class="table table-stock table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>{{ t('product_col') }}</th>
+                <th>{{ t('sku') }}</th>
+                <th>{{ t('wh_location') }}</th>
+                <th>{{ t('batch_label') }}</th>
+                <th>{{ t('expiry_date') }}</th>
+                <th class="text-end">{{ t('quantity') }}</th>
+                <th>{{ t('status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lvl, prod in done_rows %}
+              <tr class="text-white-50">
+                <td class="fw-semibold text-white-50">{{ prod.name }}</td>
+                <td class="small">{{ prod.sku }}</td>
+                <td>{{ lvl.location }}</td>
+                <td>{{ lvl.batch or '-' }}</td>
+                <td>
+                  {% if lvl.expiry_date %}
+                    {{ lvl.expiry_date.strftime('%Y-%m-%d') }}
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td class="text-end">{{ lvl.quantity }}</td>
+                <td>
+                  <span class="badge-exp-soon">{{ t('fulfilled_badge') }}</span>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="7" class="text-center text-white-50 py-3">
+                  {{ t('no_fulfilled_rows') }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+  </div> <!-- /row -->
+
+{% endblock %}
+
+
+{% block extra_js %}
+{# الان اسکریپت خاصی لازم نداریم، 
+   فانکشن openSidebar/closeSidebar و bootstrap توی base_dashboard.html باید باشه. #}
+{% endblock %}
